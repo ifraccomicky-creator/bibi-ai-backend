@@ -45,6 +45,16 @@ app.get('/jarvis', (_req, res) => {
     <h2 style="margin:0;color:#ffab00">🤖 JARVIS Mobile AI</h2>
     <span class="badge">LIVE</span>
   </div>
+  <div class="card" style="text-align:center;padding:12px">
+    <svg id="bot" width="130" height="110" viewBox="0 0 130 110">
+      <rect x="20" y="18" width="90" height="74" rx="22" fill="#1e293b" stroke="#ffab00" stroke-width="3"/>
+      <line x1="65" y1="4" x2="65" y2="18" stroke="#ffab00" stroke-width="3"/>
+      <circle id="ant" cx="65" cy="4" r="4" fill="#00e676"/>
+      <circle id="eyeL" cx="46" cy="46" r="8" fill="#00e676"/>
+      <circle id="eyeR" cx="84" cy="46" r="8" fill="#00e676"/>
+      <rect id="mouth" x="48" y="68" width="34" height="6" rx="3" fill="#ffab00"/>
+    </svg>
+  </div>
   <div class="card">
     <button class="btn-main" id="micBtn" onclick="startVoice()">🎙️ แตะเพื่อพูดคุย (ภาษาไทย)</button>
     <div class="row">
@@ -64,11 +74,31 @@ app.get('/jarvis', (_req, res) => {
   </div>
 <script>
   const replyEl = document.getElementById('reply');
+  const mouth = document.getElementById('mouth');
+  const eyeL = document.getElementById('eyeL');
+  const eyeR = document.getElementById('eyeR');
+  let talkTimer = null;
+  setInterval(() => {
+    eyeL.setAttribute('ry', '1'); eyeR.setAttribute('ry', '1');
+    eyeL.setAttribute('r', '2'); eyeR.setAttribute('r', '2');
+    setTimeout(() => { eyeL.setAttribute('r', '8'); eyeR.setAttribute('r', '8'); }, 150);
+  }, 3200);
+  function setTalk(on) {
+    clearInterval(talkTimer);
+    if (!on) { mouth.setAttribute('height', '6'); mouth.setAttribute('y', '68'); return; }
+    talkTimer = setInterval(() => {
+      const h = 4 + Math.floor(Math.random() * 14);
+      mouth.setAttribute('height', h);
+      mouth.setAttribute('y', 71 - h / 2);
+    }, 110);
+  }
   function speak(text) {
     if ('speechSynthesis' in window) {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'th-TH';
+      u.onstart = () => setTalk(true);
+      u.onend = () => setTalk(false);
       speechSynthesis.speak(u);
     }
   }
