@@ -19,6 +19,115 @@ const state = {
   ]
 };
 
+app.get('/jarvis', (_req, res) => {
+  res.send(`<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>JARVIS AI Mobile</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#090d16;color:#fff;padding:14px}
+  .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .badge{background:#0a3b2c;color:#00e676;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:bold}
+  .card{background:#131b2e;border:1px solid #243049;border-radius:14px;padding:14px;margin-bottom:12px}
+  .btn-main{width:100%;padding:16px;border:none;border-radius:12px;background:linear-gradient(90deg,#ff6d00,#ffab00);color:#fff;font-size:18px;font-weight:bold;cursor:pointer}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .tcard{background:#0b0f19;border:1px solid #243049;border-radius:10px;padding:10px;cursor:pointer}
+  .up{color:#00e676}.dn{color:#ff5252}
+  .row{display:flex;gap:8px;margin-top:8px}
+  input{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#0b0f19;color:#fff}
+  .btn-sm{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:10px;padding:10px 14px;cursor:pointer}
+  #reply{margin-top:10px;padding:12px;background:#0b0f19;border-radius:10px;min-height:48px;line-height:1.5}
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <h2 style="margin:0;color:#ffab00">🤖 JARVIS Mobile AI</h2>
+    <span class="badge">LIVE</span>
+  </div>
+  <div class="card">
+    <button class="btn-main" id="micBtn" onclick="startVoice()">🎙️ แตะเพื่อพูดคุย (ภาษาไทย)</button>
+    <div class="row">
+      <input id="txt" placeholder="หรือพิมพ์ถาม Gemini..." />
+      <button class="btn-sm" onclick="askText()">ส่ง</button>
+      <button class="btn-sm" onclick="document.getElementById('cam').click()">📷 กล้อง</button>
+      <input type="file" id="cam" accept="image/*" capture="environment" style="display:none" onchange="sendPhoto(this)" />
+    </div>
+    <div id="reply">สวัสดีครับ! พร้อมรับคำสั่งแล้วครับ</div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <b>📊 ตลาดเรียลไทม์ (แตะเพื่อวิเคราะห์)</b>
+      <small style="color:#8c9bb0" onclick="loadMarket()">รีเฟรช</small>
+    </div>
+    <div class="grid" id="mkt">กำลังโหลด...</div>
+  </div>
+<script>
+  const replyEl = document.getElementById('reply');
+  function speak(text) {
+    if ('speechSynthesis' in window) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'th-TH';
+      speechSynthesis.speak(u);
+    }
+  }
+  async function askGemini(payload) {
+    replyEl.textContent = '⏳ กำลังถาม Gemini...';
+    try {
+      const r = await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const d = await r.json();
+      replyEl.textContent = d.reply || 'ไม่มีคำตอบ';
+      speak(d.reply || '');
+    } catch { replyEl.textContent = '❌ เชื่อมต่อไม่ได้'; }
+  }
+  function askText() {
+    const el = document.getElementById('txt');
+    if (!el.value.trim()) return;
+    askGemini({ text: el.value.trim() });
+    el.value = '';
+  }
+  function startVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return alert('เบราว์เซอร์นี้ไม่รองรับการฟังเสียง');
+    const rec = new SR();
+    rec.lang = 'th-TH';
+    document.getElementById('micBtn').textContent = '🔴 กำลังฟัง...';
+    rec.onresult = e => {
+      const t = e.results[0][0].transcript;
+      document.getElementById('micBtn').textContent = '🎙️ แตะเพื่อพูดคุย (ภาษาไทย)';
+      askGemini({ text: t });
+    };
+    rec.onerror = () => { document.getElementById('micBtn').textContent = '🎙️ แตะเพื่อพูดคุย (ภาษาไทย)'; };
+    rec.start();
+  }
+  function sendPhoto(inp) {
+    const f = inp.files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const b64 = reader.result.split(',')[1];
+      askGemini({ audioBase64: b64, mimeType: f.type });
+    };
+    reader.readAsDataURL(f);
+  }
+  async function loadMarket() {
+    try {
+      const r = await fetch('/api/market');
+      const d = await r.json();
+      document.getElementById('mkt').innerHTML = (d.tickers || []).map(t => {
+        const up = t.changePct >= 0;
+        return '<div class="tcard" onclick="askGemini({text:\\'วิเคราะห์ ' + t.symbol + ' ราคา ' + t.price.toFixed(2) + ' สั้นๆ\\'})">' +
+          '<b>' + t.symbol + '</b><br><span style="font-size:18px">$' + t.price.toFixed(2) + '</span> ' +
+          '<span class="' + (up?'up':'dn') + '">' + (up?'+':'') + t.changePct.toFixed(2) + '%</span></div>';
+      }).join('');
+    } catch {}
+  }
+  loadMarket();
+  setInterval(loadMarket, 10000);
+</script>
+</body></html>`);
+});
+
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', backend: 'BiBi-AI', model: 'gemini-3.8-flash' });
 });
